@@ -141,11 +141,14 @@ nats:
 
 oauth2-proxy:
   enabled: false
-  replicaCount: 1
+
   image:
-    repository: quay.io/oauth2-proxy/oauth2-proxy
-    pullPolicy: IfNotPresent
+    registry: "quay.io"
+    repository: "oauth2-proxy/oauth2-proxy"
     # tag: ""  # Uses chart appVersion by default
+    pullPolicy: IfNotPresent
+
+  replicaCount: 1
   service:
     type: ClusterIP
     portNumber: 4180
