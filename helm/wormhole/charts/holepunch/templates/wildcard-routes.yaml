@@ -29,3 +29,31 @@ spec:
 {{- end }}
 {{- end }}
 {{- end }}
+
+{{- if and .Values.openshift.enabled (include "holepunch.oauthMiddleware" .) }}
+---
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: {{ include "holepunch.fullname" . }}-oauth-auth
+  labels:
+    {{- include "holepunch.labels" . | nindent 4 }}
+  {{- with .Values.openshift.route.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  host: {{ regexReplaceAll ":[0-9]+$" .Values.global.oauth.authHost "" | quote }}
+  to:
+    kind: Service
+    name: {{ include "holepunch.fullname" . }}-envoy
+    weight: 100
+  port:
+    targetPort: {{ .Values.envoy.service.gateway.name }}
+  tls:
+    termination: {{ .Values.openshift.route.tls.termination | default "edge" }}
+    {{- if .Values.openshift.route.tls.insecureEdgeTerminationPolicy }}
+    insecureEdgeTerminationPolicy: {{ .Values.openshift.route.tls.insecureEdgeTerminationPolicy }}
+    {{- end }}
+  wildcardPolicy: None
+{{- end }}

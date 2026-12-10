@@ -1,0 +1,17 @@
+{{- /* Render-time guards for the OAuth strategy. Emits no resources. */ -}}
+{{- $o := default dict .Values.global.oauth -}}
+{{- $strategy := $o.strategy | default "none" -}}
+{{- if not (has $strategy (list "none" "oauth2-proxy-middleware")) -}}
+{{- fail (printf "global.oauth.strategy %q is not supported; use none or oauth2-proxy-middleware" $strategy) -}}
+{{- end -}}
+{{- if eq $strategy "oauth2-proxy-middleware" -}}
+{{- $proxy := index .Values "oauth2-proxy" -}}
+{{- if not $o.authHost -}}{{- fail "global.oauth.authHost is required for oauth2-proxy-middleware" -}}{{- end -}}
+{{- if not $proxy.enabled -}}{{- fail "oauth2-proxy-middleware requires oauth2-proxy.enabled=true" -}}{{- end -}}
+{{- if and .Values.holepunch.enabled (default dict $proxy.ingress).enabled -}}
+{{- fail "oauth2-proxy.ingress.enabled must be false when holepunch is enabled with oauth2-proxy-middleware; Holepunch creates the auth ingress or route" -}}
+{{- end -}}
+{{- if ne ($o.sessionStore | default "cookie") "cookie" -}}
+{{- fail "global.oauth.sessionStore=redis is not supported at this time; use cookie" -}}
+{{- end -}}
+{{- end -}}

@@ -40,3 +40,43 @@ spec:
 {{- end }}
 {{- end }}
 {{- end }}
+
+{{- if and (not (and .Values.openshift (index .Values.openshift "enabled"))) (include "holepunch.oauthMiddleware" .) }}
+{{- $host := regexReplaceAll ":[0-9]+$" .Values.global.oauth.authHost "" }}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ include "holepunch.fullname" . }}-oauth-auth
+  labels:
+    {{- include "holepunch.labels" . | nindent 4 }}
+  {{- with .Values.ingress.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  {{- if .Values.ingress.className }}
+  ingressClassName: {{ .Values.ingress.className }}
+  {{- end }}
+  {{- if .Values.ingress.tls.enabled }}
+  tls:
+  - hosts:
+    - {{ $host | quote }}
+    {{- if .Values.ingress.tls.secretName }}
+    secretName: {{ .Values.ingress.tls.secretName }}
+    {{- else }}
+    secretName: {{ include "holepunch.fullname" . }}-oauth-auth-tls
+    {{- end }}
+  {{- end }}
+  rules:
+  - host: {{ $host | quote }}
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: {{ include "holepunch.fullname" . }}-envoy
+            port:
+              name: {{ .Values.envoy.service.gateway.name }}
+{{- end }}
