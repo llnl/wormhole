@@ -195,7 +195,7 @@ token-service:
 
   image:
     repository: ghcr.io/llnl/wormhole-token-service
-    tag: "v0.2.5"
+    tag: "v0.2.6"
     pullPolicy: IfNotPresent
 
   resources:
