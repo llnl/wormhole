@@ -27,9 +27,6 @@ dependencies:
   oauth2Proxy:
     serviceName: ""
     port: 4180
-    # External URL for oauth2-proxy (used for HOLEPUNCH_OAUTH_REDIRECT_URL)
-    # This should be set to the public-facing URL that users access
-    externalUrl: ""
   tokenService:
     serviceName: ""
     port: 80
@@ -44,6 +41,25 @@ existingSecret: holepunch-secrets
 redirectAllowlist: ""
 
 env: {}
+
+# Extra volumes/mounts for the oauthmngr deployment (e.g. custom CA bundles).
+extraVolumes: []
+extraVolumeMounts: []
+
+# OAuth session ledger (oauthmngr). Deployed only when
+# global.oauth.strategy is oauth2-proxy-middleware. Strategy, auth host and
+# cookie settings come from global.oauth (set in the parent chart).
+oauth:
+  ledger:
+    replicas: 2
+    port: 8083
+    resources:
+      limits:
+        cpu: 200m
+        memory: 128Mi
+      requests:
+        cpu: 50m
+        memory: 64Mi
 
 #
 # Envoy web proxy deployment.

@@ -2,6 +2,19 @@
 # This file demonstrates all major configuration options used in production deployments.
 # Copy and customize this file for your environment.
 
+global:
+  oauth:
+    # none (default) | oauth2-proxy-middleware
+    strategy: oauth2-proxy-middleware
+    # Shared auth host (hostname[:port], no scheme), e.g. auth.example.com.
+    # An exact-host Ingress or Route to Envoy is created for this host.
+    authHost: auth.example.com
+    # Name of the oauth2-proxy session cookie (also used as oauth2-proxy's cookie_name).
+    proxyCookieName: _oauth2_proxy
+    # The cookieName drives the name of the session cookie created/used by holepunch.
+    # __Host- prefix is added by holepunch automatically when required.
+    cookieName: wormhole_session
+
 # PostgreSQL configuration
 postgres:
   # Image variant: 'upstream' for standard PostgreSQL, 'redhat' for RHEL-based images
@@ -288,14 +301,12 @@ oauth2-proxy:
   enabled: true
 
   image:
-    repository: quay.io/oauth2-proxy/oauth2-proxy
+    registry: quay.io
+    repository: oauth2-proxy/oauth2-proxy
     tag: latest
-    pullPolicy: IfNotPresent
+    pullPolicy: Always
 
   config:
-    # Unique cookie name for this deployment
-    cookieName: _wormhole_holepunch
-
     # Secret containing client-id and client-secret
     # Create with: kubectl create secret generic oauth2-proxy-secrets \
     #   --from-literal=client-id=<your-client-id> \
@@ -306,36 +317,18 @@ oauth2-proxy:
   extraArgs:
     # Cookie configuration
     cookie-domain: ".wormhole.example.com"
-    cookie-expire: 12h
-    cookie-samesite: strict
-    cookie-secure: true
 
     # OIDC provider configuration
     oidc-issuer-url: https://auth.example.com
-    provider: oidc
-    redirect-url: https://auth.wormhole.example.com/oauth2/callback
     scope: "openid email profile"
-
-    # Token and header forwarding
-    pass-access-token: true
-    set-authorization-header: true
-    set-xauthrequest: true
-    skip-provider-button: true
 
     # Allowed domains for authentication (wildcard subdomains)
     whitelist-domain: "auth.wormhole.example.com,.apps.wormhole.example.com,.services.wormhole.example.com"
 
   ingress:
-    enabled: true
-    className: ""
-    annotations:
-      # Timeout for long-lived authentication flows
-      # haproxy.router.openshift.io/timeout: 120s
-      # route.openshift.io/termination: edge
-    hosts:
-      - auth.wormhole.example.com
-    path: /
-    pathType: Prefix
+    # When using the oauth2-proxy-middleware strategy, Wormhole will take ownership over creating
+    # the ingress for the OAuth2 Proxy, so manual ingress configuration is not needed.
+    enabled: false
 
   # Security context (disable for OpenShift environments)
   podSecurityContext: {}

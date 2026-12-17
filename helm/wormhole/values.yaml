@@ -15,6 +15,20 @@ global:
   tolerations: []
   affinity: {}
 
+  # Single source of truth for OAuth session handling. Read by the holepunch
+  # chart and templated into the oauth2-proxy arguments below.
+  oauth:
+    strategy: none
+    authHost: ""
+    proxyCookieName: _oauth2_proxy
+    # NOTE: "redis" is NOT supported at this time; only "cookie" may be used.
+    sessionStore: cookie
+    # Optional overrides (binary defaults apply when unset):
+    # cookieName: wormhole_session
+    # cookieMaxAge: 43200            # seconds
+    # nonceTTL: 300                  # seconds
+    # flowStoreMaxBytes: 67108864
+
   # Custom CA trust configuration
   # Supports both OpenShift (auto-injection) and Kubernetes (manual)
   customCA:
@@ -143,8 +157,8 @@ oauth2-proxy:
   enabled: false
 
   image:
-    registry: "quay.io"
-    repository: "oauth2-proxy/oauth2-proxy"
+    registry: quay.io
+    repository: oauth2-proxy/oauth2-proxy
     # tag: ""  # Uses chart appVersion by default
     pullPolicy: IfNotPresent
 
@@ -154,13 +168,21 @@ oauth2-proxy:
     portNumber: 4180
   config:
     existingSecret: ""
-    cookieName: _wormhole_holepunch
+    # Derived from global.oauth; do not set separately.
+    cookieName: "{{ .Values.global.oauth.proxyCookieName }}"
+  sessionStorage:
+    type: "{{ .Values.global.oauth.sessionStore }}"
   extraArgs:
     cookie-expire: 12h
-    cookie-samesite: strict
+    # Lax so the CSRF cookie survives the IdP redirect back to the auth host.
+    cookie-samesite: lax
+    # Used by the middleware strategy; derived from global.oauth.authHost.
+    proxy-prefix: /oauth2
+    redirect-url: "https://{{ .Values.global.oauth.authHost }}/oauth2/callback"
+    whitelist-domain: "{{ .Values.global.oauth.authHost }}"
     cookie-secure: true
     pass-access-token: true
-    provider: wormhole-oidc
+    provider: oidc
     scope: "openid email profile"
     set-authorization-header: true
     set-xauthrequest: true
@@ -170,8 +192,13 @@ oauth2-proxy:
   ingress:
     enabled: false
     className: ""
-    annotations: {}
+    annotations:
+      # Timeout for long-lived authentication flows
+      # haproxy.router.openshift.io/timeout: 120s
+      # route.openshift.io/termination: edge
     hosts: []
+    # path: /
+    # pathType: Prefix
   resources: {}
   securityContext:
     enabled: true

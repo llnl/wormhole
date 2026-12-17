@@ -69,3 +69,22 @@ spec:
   selector:
     app.kubernetes.io/name: {{ include "holepunch.name" . }}-envoy
     app.kubernetes.io/instance: {{ .Release.Name }}
+{{- if include "holepunch.oauthMiddleware" . }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "holepunch.ledgerName" . }}
+  labels:
+    {{- include "holepunch.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  ports:
+    - port: {{ .Values.oauth.ledger.port }}
+      targetPort: ledger
+      protocol: TCP
+      name: ledger
+  selector:
+    app.kubernetes.io/name: {{ include "holepunch.name" . }}-oauthmngr
+    app.kubernetes.io/instance: {{ .Release.Name }}
+{{- end }}

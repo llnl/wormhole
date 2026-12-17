@@ -459,6 +459,33 @@ holepunch:
 
 See `values.yaml` for complete configuration options.
 
+### OAuth Session Strategy (Holepunch)
+
+Holepunch supports `none` (default) and `oauth2-proxy-middleware`. Settings are
+entered once under `global.oauth` and shared by Holepunch and oauth2-proxy:
+
+```yaml
+global:
+  oauth:
+    strategy: oauth2-proxy-middleware
+    authHost: auth.example.com
+
+oauth2-proxy:
+  enabled: true
+  ingress:
+    enabled: false
+```
+
+Enabling the middleware strategy deploys the `oauthmngr` ledger and passes
+the OAuth settings to the auth, xDS and admin deployments. It also creates
+an exact-host Ingress or OpenShift Route to Envoy for `authHost`, using the
+Holepunch ingress or route settings. Wormhole must take ownership of traffic
+being routed to the oauth2-proxy in order to ensure the login flow and
+sub-domain scoped cookies are properly handled.
+
+> **Note:** `sessionStore: redis` is **not supported at this time**. Keep
+> `global.oauth.sessionStore` and `oauth2-proxy.sessionStorage.type` set to `cookie`
+
 ## Development
 
 ### Testing Helm Charts

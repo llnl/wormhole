@@ -58,3 +58,51 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- printf "%s:%d" (include "holepunch.natsName" .) (int .Values.dependencies.nats.port) -}}
 {{- end -}}
 {{- end -}}
+
+{{- define "holepunch.oauthStrategy" -}}
+{{- (default dict .Values.global.oauth).strategy | default "none" -}}
+{{- end -}}
+
+{{/* Renders "true" or nothing, so it is safe in `if include ...`. */}}
+{{- define "holepunch.oauthMiddleware" -}}
+{{- if eq (include "holepunch.oauthStrategy" .) "oauth2-proxy-middleware" }}true{{ end -}}
+{{- end -}}
+
+{{- define "holepunch.ledgerName" -}}
+{{- printf "%s-oauthmngr" (include "holepunch.fullname" .) -}}
+{{- end -}}
+
+{{/* OAuth env shared by auth, xds, admin and oauthmngr. */}}
+{{- define "holepunch.oauthEnv" -}}
+{{- $o := default dict .Values.global.oauth -}}
+- name: HOLEPUNCH_OAUTH_STRATEGY
+  value: {{ include "holepunch.oauthStrategy" . | quote }}
+{{- if include "holepunch.oauthMiddleware" . }}
+- name: HOLEPUNCH_OAUTH_USER_AUTH_URL
+  value: {{ required "global.oauth.authHost is required for oauth2-proxy-middleware" $o.authHost | quote }}
+- name: HOLEPUNCH_OAUTH_LEDGER_URL
+  value: {{ printf "http://%s:%d" (include "holepunch.ledgerName" .) (int .Values.oauth.ledger.port) | quote }}
+- name: HOLEPUNCH_OAUTH2_PROXY_INTERNAL
+  value: {{ printf "http://%s:%d" (include "holepunch.oauth2ProxyName" .) (int .Values.dependencies.oauth2Proxy.port) | quote }}
+- name: HOLEPUNCH_OAUTH_PROXY_COOKIE_NAME
+  value: {{ $o.proxyCookieName | default "_oauth2_proxy" | quote }}
+- name: HOLEPUNCH_OAUTH_PROXY_SESSION_STORE
+  value: {{ $o.sessionStore | default "cookie" | quote }}
+{{- with $o.cookieName }}
+- name: HOLEPUNCH_OAUTH_COOKIE_NAME
+  value: {{ . | quote }}
+{{- end }}
+{{- with $o.cookieMaxAge }}
+- name: HOLEPUNCH_OAUTH_COOKIE_MAX_AGE
+  value: {{ . | int64 | quote }}
+{{- end }}
+{{- with $o.nonceTTL }}
+- name: HOLEPUNCH_OAUTH_NONCE_TTL
+  value: {{ . | int64 | quote }}
+{{- end }}
+{{- with $o.flowStoreMaxBytes }}
+- name: HOLEPUNCH_OAUTH_FLOW_STORE_MAX_BYTES
+  value: {{ . | int64 | quote }}
+{{- end }}
+{{- end }}
+{{- end -}}
